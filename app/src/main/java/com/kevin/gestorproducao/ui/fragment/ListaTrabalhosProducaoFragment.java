@@ -41,11 +41,9 @@ import com.kevin.gestorproducao.repository.ProfissaoPersonagemRepository;
 import com.kevin.gestorproducao.repository.TrabalhoEstoqueRepository;
 import com.kevin.gestorproducao.repository.TrabalhoProducaoRepository;
 import com.kevin.gestorproducao.repository.TrabalhoRepository;
-import com.kevin.gestorproducao.rules.exception.ProducaoException;
 import com.kevin.gestorproducao.service.PlanejamentoProducaoService;
 import com.kevin.gestorproducao.service.ProducaoFluxoService;
 import com.kevin.gestorproducao.service.ProducaoServicosFactory;
-import com.kevin.gestorproducao.service.ResumoPlanejamento;
 import com.kevin.gestorproducao.service.ServicosProducaoPersonagem;
 import com.kevin.gestorproducao.ui.componente.EstadoVazioView;
 import com.kevin.gestorproducao.ui.fragment.ListaTrabalhosProducaoFragmentDirections.VaiDeProducaoParaFiltro;
@@ -419,33 +417,22 @@ public class ListaTrabalhosProducaoFragment
 
     private void configuraSwipeRefreshLayout() {
         swipeRefreshLayout.setOnRefreshListener(() -> {
-            try {
-                String mensagem = null;
-
-                if (planejamentoProducaoService != null) {
-                    if (personagemComAutoProducao) {
-                        try {
-                            planejamentoProducaoService.incluirMaisVendidos();
-                        } catch (ProducaoException e) {
-                            mensagem = e.getMessage();
-                        }
-                    }
-
-                    ResumoPlanejamento resumo =
-                        planejamentoProducaoService.incluirComunsProfissoesPriorizadas();
-                    if (resumo.temNovidades()) {
-                        mensagem = mensagem == null ?
-                            resumo.paraMensagem() :
-                            mensagem + " · " + resumo.paraMensagem();
-                    }
-                }
-
+            if (planejamentoProducaoService == null) {
                 producaoViewModel.sincronizaProducao();
-
-                if (mensagem != null) mostraMensagemAncorada(mensagem);
-            } finally {
                 swipeRefreshLayout.setRefreshing(false);
+                return;
             }
+
+            planejamentoProducaoService.planejaComEstoqueAtualizado(
+                personagemComAutoProducao,
+                mensagem -> {
+                    if (!isAdded()) return;
+
+                    producaoViewModel.sincronizaProducao();
+                    swipeRefreshLayout.setRefreshing(false);
+                    if (mensagem != null) mostraMensagemAncorada(mensagem);
+                }
+            );
         });
     }
 

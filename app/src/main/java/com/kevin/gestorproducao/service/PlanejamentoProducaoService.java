@@ -282,17 +282,77 @@ public class PlanejamentoProducaoService {
         handler.postDelayed(atualizacaoAutomatica, ATRASO_ATUALIZACAO_AUTOMATICA_MS);
     }
 
-    // Gatilho ao ligar a prioridade de uma profissão: o banco local já está atualizado.
-    public ResumoPlanejamento atualizaAgora() {
+    // Gatilho ao ligar a prioridade de uma profissão: baixa o estoque do Firebase antes de planejar.
+    public void atualizaAgora(Consumer<ResumoPlanejamento> aoTerminar) {
         handler.removeCallbacks(atualizacaoAutomatica);
-        return incluirComunsProfissoesPriorizadas();
+        comEstoqueAtualizado(
+            () -> aoTerminar.accept(incluirComunsProfissoesPriorizadas()),
+            this::avisaEstoqueNaoSincronizado
+        );
+    }
+
+    // Gatilho de puxar para atualizar a lista: baixa o estoque do Firebase e só então planeja.
+    // Devolve a mensagem a mostrar (ou null) quando termina, na thread principal.
+    public void planejaComEstoqueAtualizado(boolean comMaisVendidos, Consumer<String> aoTerminar) {
+        handler.removeCallbacks(atualizacaoAutomatica);
+        comEstoqueAtualizado(
+            () -> aoTerminar.accept(planejaTudo(comMaisVendidos)),
+            erro -> aoTerminar.accept(context.getString(R.string.avisoEstoqueNaoSincronizado))
+        );
+    }
+
+    private String planejaTudo(boolean comMaisVendidos) {
+        String mensagem = null;
+
+        if (comMaisVendidos) {
+            try {
+                incluirMaisVendidos();
+            } catch (ProducaoException e) {
+                mensagem = e.getMessage();
+            }
+        }
+
+        ResumoPlanejamento resumo = incluirComunsProfissoesPriorizadas();
+        if (resumo.temNovidades()) {
+            mensagem = mensagem == null ?
+                resumo.paraMensagem() :
+                mensagem + " · " + resumo.paraMensagem();
+        }
+        return mensagem;
+    }
+
+    private void comEstoqueAtualizado(Runnable acao, Consumer<String> aoFalhar) {
+        if (idPersonagem == null || idPersonagem.isEmpty()) {
+            acao.run();
+            return;
+        }
+
+        LiveData<Resource<Void>> resultado = estoqueRepo.sincronizaEstoque(idPersonagem);
+        resultado.observeForever(new Observer<Resource<Void>>() {
+            @Override
+            public void onChanged(Resource<Void> recurso) {
+                if (recurso == null) return;
+                resultado.removeObserver(this);
+                if (recurso.getErro() != null) {
+                    aoFalhar.accept(recurso.getErro());
+                    return;
+                }
+                acao.run();
+            }
+        });
+    }
+
+    private void avisaEstoqueNaoSincronizado(String erro) {
+        avisa(context.getString(R.string.avisoEstoqueNaoSincronizado));
     }
 
     private void executaAtualizacaoAutomatica() {
-        ResumoPlanejamento resumo = incluirComunsProfissoesPriorizadas();
-        if (resumo.temNovidades() && ouvinteResumoAutomatico != null) {
-            ouvinteResumoAutomatico.accept(resumo);
-        }
+        comEstoqueAtualizado(() -> {
+            ResumoPlanejamento resumo = incluirComunsProfissoesPriorizadas();
+            if (resumo.temNovidades() && ouvinteResumoAutomatico != null) {
+                ouvinteResumoAutomatico.accept(resumo);
+            }
+        }, this::avisaEstoqueNaoSincronizado);
     }
 
     public ResumoPlanejamento incluirComunsProfissoesPriorizadas() {
