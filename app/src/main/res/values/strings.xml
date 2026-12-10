@@ -53,6 +53,7 @@
         <item>Licença do Novato</item>
     </string-array>
     <string name="licencaIniciante">Licença de Artesanato de Iniciante</string>
+    <string name="avisoEstoqueNaoSincronizado">Não foi possível atualizar o estoque a partir do Firebase; o planejamento da produção não foi feito para evitar usar um estoque desatualizado.</string>
     <string name="avisoRaroNaoEncontrado">Não existe um trabalho raro relacionado a este trabalho melhorado; nenhum raro foi adicionado à produção.</string>
     <string name="avisoRaroSemProfissao">O trabalho raro \"%1$s\" não foi adicionado: o personagem não possui a profissão necessária.</string>
     <string name="licencaMestre">Licença de Artesanato de Mestre</string>

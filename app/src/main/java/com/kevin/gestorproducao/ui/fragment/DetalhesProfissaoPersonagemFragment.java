@@ -36,7 +36,6 @@ import com.kevin.gestorproducao.repository.TrabalhoProducaoRepository;
 import com.kevin.gestorproducao.repository.TrabalhoRepository;
 import com.kevin.gestorproducao.service.PlanejamentoProducaoService;
 import com.kevin.gestorproducao.service.ProducaoServicosFactory;
-import com.kevin.gestorproducao.service.ResumoPlanejamento;
 import com.kevin.gestorproducao.ui.viewModel.ComponentesVisuais;
 import com.kevin.gestorproducao.ui.viewModel.PersonagemViewModel;
 import com.kevin.gestorproducao.ui.viewModel.ProfissaoPersonagemViewModel;
@@ -186,10 +185,11 @@ public class DetalhesProfissaoPersonagemFragment
             contexto
         ).getPlanejamentoProducaoService();
 
-        ResumoPlanejamento resumo = planejamento.atualizaAgora();
-        if (resumo.temNovidades()) {
-            mostraMensagemAncorada(resumo.paraMensagem());
-        }
+        planejamento.atualizaAgora(resumo -> {
+            if (isAdded() && resumo.temNovidades()) {
+                mostraMensagemAncorada(resumo.paraMensagem());
+            }
+        });
     }
 
     private void voltaParaListaProfissoes() {
